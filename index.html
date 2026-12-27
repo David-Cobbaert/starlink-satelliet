@@ -1,42 +1,42 @@
 <!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#000000"><meta name="description" content="Bekijk welke Starlink-satelliet het hoogst boven je locatie staat en wanneer die is gelanceerd."><meta name="mobile-web-app-capable" content="yes"><title>Starlink-satelliet</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#000000"><title>Starlink lanceerdatum live</title>
 <script src="https://cdn.jsdelivr.net/npm/satellite.js@6.0.1/dist/satellite.min.js"></script>
 <style>:root{color-scheme:dark}body{background:#000;color:#fff;font-family:system-ui;max-width:32rem;margin:auto;padding:1rem}input,button{background:#000;color:#fff;border:1px solid #fff;border-radius:4px;font-size:1rem;padding:.5rem;margin:.2rem 0}#out{font-size:1.2rem;line-height:1.7;white-space:pre-line}</style></head><body>
-<h1>Starlink-satelliet</h1>
+<h1>Starlink lanceerdatum</h1>
 <p>Breedtegraad <input id="lat" inputmode="decimal" size="8"> Lengtegraad <input id="lon" inputmode="decimal" size="8"><br>
 <button id="gps">Gebruik mijn locatie</button> <button id="go">Bereken</button></p>
-<p>Satellietnaam uit Dishylink (optioneel; dit toont die satelliet)<br><input id="name" placeholder="STARLINK-1234"></p>
+<p>Naam uit Dishylink (optioneel)<br><input id="name" placeholder="STARLINK-1234"></p>
 <div id="out">Bezig met laden…</div>
-<p><small>Zonder naam: schatting van de Starlink die het hoogst boven 25° staat; dit is niet noodzakelijk de satelliet waarmee je schotel verbonden is. De naam uit Dishylink toont de opgegeven satelliet. Obstructies en schotelgegevens worden niet meegerekend. Versie is afgeleid van raket en lanceerdatum. Bronnen: CelesTrak en Launch Library 2.</small></p>
+<p><small>Zonder naam: schatting = hoogste Starlink boven 25°. Obstructies worden niet meegerekend. Versie is afgeleid van raket en lanceerdatum. Bronnen: CelesTrak en Launch Library 2.</small></p>
 <script>
-const $=id=>document.getElementById(id), TTL=2.1*3600e3, launches={};
+const $=id=>document.getElementById(id), TTL=3600e3;
 let sats=[];
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 async function getJSON(url){const r=await fetch(url);if(!r.ok){const e=Error((url.includes('celestrak')?'CelesTrak':'Launch Library')+' gaf fout '+r.status);e.status=r.status;throw e}return r.json()}
 function idb(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('starlink',1);o.onupgradeneeded=()=>o.result.createObjectStore('c');o.onerror=()=>no(o.error);o.onsuccess=()=>{const db=o.result,t=db.transaction('c',mode),q=fn(t.objectStore('c'));t.oncomplete=()=>{db.close();ok(q.result)};t.onerror=()=>{db.close();no(t.error)}}})}
-let dataTime=0;
+const DATA='https://raw.githubusercontent.com/david-cobbaert/starlink-satelliet/data/';
+let cat={};
 async function load(){
-  let c=await idb('readonly',s=>s.get('gp')).catch(()=>null);
+  let c=await idb('readonly',s=>s.get('data')).catch(()=>null);
   if(!c||Date.now()-c.t>TTL){
-    const blocked=store.get('blocked')||0;
     try{
-      if(Date.now()-blocked<TTL)throw Error('CelesTrak blokkeert tijdelijk, probeer na '+new Date(blocked+TTL).toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'}));
-      c={t:Date.now(),d:await getJSON('https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=json')};
-      await idb('readwrite',s=>s.put(c,'gp')).catch(()=>{});
-    }catch(e){if(e.status===403)store.set('blocked',Date.now());if(!c)throw e}
+      const [d,cat]=await Promise.all([getData('gp.json'),getData('satcat.json')]);
+      c={t:Date.now(),d,cat};
+      await idb('readwrite',s=>s.put(c,'data')).catch(()=>{});
+    }catch(e){if(!c)throw e}
   }
-  dataTime=c.t; sats=c.d.map(o=>({o,rec:satellite.json2satrec(o)}));
+  cat=c.cat; sats=c.d.map(o=>({o,rec:satellite.json2satrec(o)}));
 }
+async function getData(f){const r=await fetch(DATA+f);if(!r.ok)throw Error('gegevensbestand '+f+' ontbreekt nog ('+r.status+'), controleer de Action op GitHub');return r.json()}
 function elevation(s,obs,now){
   const p=satellite.propagate(s.rec,now).position; if(!p)return -90;
   const ecf=satellite.eciToEcf(p,satellite.gstime(now));
   return satellite.ecfToLookAngles(obs,ecf).elevation*180/Math.PI;
 }
-async function launchDate(o){
-  const id=o.NORAD_CAT_ID;
-  const saved=store.get('cat-'+id); if(saved)return saved;
-  if(!launches[id])launches[id]=getJSON('https://celestrak.org/satcat/records.php?CATNR='+id+'&FORMAT=json').then(r=>{store.set('cat-'+id,r[0]);return r[0]}).catch(e=>{delete launches[id];throw e});
-  return launches[id];
+function launchDate(o){
+  const r=cat[o.NORAD_CAT_ID];
+  if(r)return {LAUNCH_DATE:r[0],LAUNCH_SITE:r[1]};
+  throw Error('geen lanceergegevens voor '+o.OBJECT_NAME);
 }
 const SITES={AFETR:'Cape Canaveral / Kennedy, Florida',AFWTR:'Vandenberg, Californië'}, extra={};
 async function launchInfo(des,date){
@@ -95,7 +95,6 @@ async function start(){
 }
 $('go').onclick=tick; let pause=0, loadedAt=Date.now();
 for(const k of ['lat','lon']){$(k).value=store.get(k)||'';$(k).addEventListener('change',()=>store.set(k,$(k).value))}
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./service-worker.js').catch(e=>console.warn('Service worker registration mislukt:',e));
 setInterval(()=>{
   if(!sats.length||Date.now()<pause)return;
   if(Date.now()-loadedAt>TTL){loadedAt=Date.now();load().catch(()=>{})}
