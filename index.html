@@ -1,0 +1,104 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#000000"><meta name="description" content="Bekijk welke Starlink-satelliet het hoogst boven je locatie staat en wanneer die is gelanceerd."><meta name="mobile-web-app-capable" content="yes"><title>Starlink-satelliet</title>
+<script src="https://cdn.jsdelivr.net/npm/satellite.js@6.0.1/dist/satellite.min.js"></script>
+<style>:root{color-scheme:dark}body{background:#000;color:#fff;font-family:system-ui;max-width:32rem;margin:auto;padding:1rem}input,button{background:#000;color:#fff;border:1px solid #fff;border-radius:4px;font-size:1rem;padding:.5rem;margin:.2rem 0}#out{font-size:1.2rem;line-height:1.7;white-space:pre-line}</style></head><body>
+<h1>Starlink-satelliet</h1>
+<p>Breedtegraad <input id="lat" inputmode="decimal" size="8"> Lengtegraad <input id="lon" inputmode="decimal" size="8"><br>
+<button id="gps">Gebruik mijn locatie</button> <button id="go">Bereken</button></p>
+<p>Satellietnaam uit Dishylink (optioneel; dit toont die satelliet)<br><input id="name" placeholder="STARLINK-1234"></p>
+<div id="out">Bezig met laden…</div>
+<p><small>Zonder naam: schatting van de Starlink die het hoogst boven 25° staat; dit is niet noodzakelijk de satelliet waarmee je schotel verbonden is. De naam uit Dishylink toont de opgegeven satelliet. Obstructies en schotelgegevens worden niet meegerekend. Versie is afgeleid van raket en lanceerdatum. Bronnen: CelesTrak en Launch Library 2.</small></p>
+<script>
+const $=id=>document.getElementById(id), TTL=2.1*3600e3, launches={};
+let sats=[];
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+async function getJSON(url){const r=await fetch(url);if(!r.ok){const e=Error((url.includes('celestrak')?'CelesTrak':'Launch Library')+' gaf fout '+r.status);e.status=r.status;throw e}return r.json()}
+function idb(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('starlink',1);o.onupgradeneeded=()=>o.result.createObjectStore('c');o.onerror=()=>no(o.error);o.onsuccess=()=>{const db=o.result,t=db.transaction('c',mode),q=fn(t.objectStore('c'));t.oncomplete=()=>{db.close();ok(q.result)};t.onerror=()=>{db.close();no(t.error)}}})}
+let dataTime=0;
+async function load(){
+  let c=await idb('readonly',s=>s.get('gp')).catch(()=>null);
+  if(!c||Date.now()-c.t>TTL){
+    const blocked=store.get('blocked')||0;
+    try{
+      if(Date.now()-blocked<TTL)throw Error('CelesTrak blokkeert tijdelijk, probeer na '+new Date(blocked+TTL).toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'}));
+      c={t:Date.now(),d:await getJSON('https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=json')};
+      await idb('readwrite',s=>s.put(c,'gp')).catch(()=>{});
+    }catch(e){if(e.status===403)store.set('blocked',Date.now());if(!c)throw e}
+  }
+  dataTime=c.t; sats=c.d.map(o=>({o,rec:satellite.json2satrec(o)}));
+}
+function elevation(s,obs,now){
+  const p=satellite.propagate(s.rec,now).position; if(!p)return -90;
+  const ecf=satellite.eciToEcf(p,satellite.gstime(now));
+  return satellite.ecfToLookAngles(obs,ecf).elevation*180/Math.PI;
+}
+async function launchDate(o){
+  const id=o.NORAD_CAT_ID;
+  const saved=store.get('cat-'+id); if(saved)return saved;
+  if(!launches[id])launches[id]=getJSON('https://celestrak.org/satcat/records.php?CATNR='+id+'&FORMAT=json').then(r=>{store.set('cat-'+id,r[0]);return r[0]}).catch(e=>{delete launches[id];throw e});
+  return launches[id];
+}
+const SITES={AFETR:'Cape Canaveral / Kennedy, Florida',AFWTR:'Vandenberg, Californië'}, extra={};
+async function launchInfo(des,date){
+  const key='ll3-'+des, saved=store.get(key); if(saved)return saved;
+  if(extra[des]&&Date.now()-extra[des].t<600e3)return extra[des].v;
+  let v=null;
+  try{
+    const j=await getJSON('https://ll.thespacedevs.com/2.3.0/launches/?search='+des);
+    const x=j.results.find(l=>Math.abs(new Date(l.net)-new Date(date))<2*864e5);
+    if(x){v={mission:x.name,rocket:x.rocket.configuration.full_name||x.rocket.configuration.name,pad:x.pad.name+', '+x.pad.location.name};store.set(key,v)}
+  }catch{}
+  extra[des]={t:Date.now(),v}; return v;
+}
+function version(info,date){
+  if(info&&/starship/i.test(info.rocket))return 'V3';
+  if(date<'2019-11-01')return 'V0.9 (testversie)';
+  if(date<'2021-06-01')return 'V1.0';
+  if(date<'2023-02-27')return 'V1.5';
+  if(date>'2023-07-31')return 'V2 Mini';
+  if(!info)return 'V1.5 of V2 Mini';
+  return /Group 6-/.test(info.mission)?'V2 Mini':'V1.5';
+}
+let busy=false;
+async function tick(){
+  if(busy)return;
+  if(!sats.length){start();return}
+  busy=true;
+  try{
+    const name=$('name').value.trim().toUpperCase(), lat=parseFloat($('lat').value.replace(',','.')), lon=parseFloat($('lon').value.replace(',','.'));
+    let best,el=null;
+    if(name){best=sats.find(s=>s.o.OBJECT_NAME===name);if(!best){$('out').textContent='Satelliet niet gevonden.';return}}
+    else{
+      if(isNaN(lat)||isNaN(lon)){$('out').textContent='Vul je locatie in of typ een satellietnaam.';return}
+      const obs={latitude:satellite.degreesToRadians(lat),longitude:satellite.degreesToRadians(lon),height:0},now=new Date();
+      el=25; for(const s of sats){const e=elevation(s,obs,now);if(e>el){el=e;best=s}}
+      if(!best){$('out').textContent='Geen Starlink boven 25°.';return}
+    }
+    const rec=await launchDate(best.o), d=rec.LAUNCH_DATE, info=await launchInfo(best.o.OBJECT_ID.slice(0,8),d);
+    const days=Math.floor((Date.now()-new Date(d))/864e5);
+    $('out').textContent=best.o.OBJECT_NAME+(el===null?'':' (geschat, '+el.toFixed(1)+'° hoog)')+
+      '\nVersie: '+version(info,d)+'\nGelanceerd: '+new Date(d).toLocaleDateString('nl-BE',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})+
+      '\n'+days+' dagen geleden\nLancering: '+best.o.OBJECT_ID.slice(0,8)+
+      '\nBasis: '+(info?info.pad:SITES[rec.LAUNCH_SITE]||rec.LAUNCH_SITE||'onbekend')+
+      '\nRaket: '+(info?info.rocket:'tijdelijk niet beschikbaar');
+  }catch(e){pause=Date.now()+60e3;$('out').textContent='Fout: '+e.message+' (nieuwe poging over 1 minuut)'}
+  finally{busy=false}
+}
+$('gps').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{$('lat').value=p.coords.latitude.toFixed(3);$('lon').value=p.coords.longitude.toFixed(3);store.set('lat',$('lat').value);store.set('lon',$('lon').value);tick()},e=>$('out').textContent='Locatie niet beschikbaar ('+e.message+'). Vul ze zelf in en druk op Bereken.',{timeout:10000});
+let loading=false;
+async function start(){
+  if(loading)return; loading=true; $('out').textContent='Satellietgegevens laden…';
+  try{
+    if(!window.satellite||!satellite.json2satrec)throw Error('rekenbibliotheek niet geladen');
+    await load(); loading=false; tick();
+  }catch(e){loading=false;$('out').textContent='Laden mislukt: '+e.message+'\nOpen dit bestand in Chrome, Edge of Safari, niet in een voorbeeldweergave.'}
+}
+$('go').onclick=tick; let pause=0, loadedAt=Date.now();
+for(const k of ['lat','lon']){$(k).value=store.get(k)||'';$(k).addEventListener('change',()=>store.set(k,$(k).value))}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./service-worker.js').catch(e=>console.warn('Service worker registration mislukt:',e));
+setInterval(()=>{
+  if(!sats.length||Date.now()<pause)return;
+  if(Date.now()-loadedAt>TTL){loadedAt=Date.now();load().catch(()=>{})}
+  tick();
+},1000); start();
+</script></body></html>
