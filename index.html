@@ -1,21 +1,28 @@
 <!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#000000"><title>Starlink lanceerdatum live</title>
 <script src="https://cdn.jsdelivr.net/npm/satellite.js@6.0.1/dist/satellite.min.js"></script>
-<style>:root{color-scheme:dark}body{background:#000;color:#fff;font-family:system-ui;max-width:32rem;margin:auto;padding:1rem}input,button{background:#000;color:#fff;border:1px solid #fff;border-radius:4px;font-size:1rem;padding:.5rem;margin:.2rem 0}#out{font-size:1.2rem;line-height:1.7;white-space:pre-line}.hemel{position:fixed;top:0;left:0;width:100vw;height:100lvh;z-index:-1;pointer-events:none}
+<style>:root{color-scheme:dark}body{background:#000;color:#fff;font-family:system-ui;max-width:32rem;margin:0 auto;padding:1rem;box-sizing:border-box;min-height:100dvh;display:flex;flex-direction:column}footer{margin-top:auto;padding-top:1rem;text-align:center;font-size:.7rem;opacity:.7}body>p,body>h1,body>#out{width:100%}input,button{background:#000;color:#fff;border:1px solid #fff;border-radius:4px;font-size:1rem;padding:.5rem;margin:.2rem 0}#out{font-size:1.2rem;line-height:1.7;white-space:pre-line}.hemel{position:fixed;top:0;left:0;width:100vw;height:100lvh;z-index:-1;pointer-events:none}
 #melkweg{background:radial-gradient(ellipse at center,#100826,#060212)}
 </style></head><body>
-<h1>Starlink lanceerdatum</h1>
-<p>Breedtegraad <input id="lat" inputmode="decimal" size="8"> Lengtegraad <input id="lon" inputmode="decimal" size="8"><br>
-<button id="gps">Gebruik mijn locatie</button> <button id="go">Bereken</button></p>
-<p>Naam uit Dishylink (optioneel)<br><input id="name" placeholder="STARLINK-1234"></p>
+<h1 data-t="title">Starlink launch date</h1>
+<p><span data-t="lat">Latitude</span> <input id="lat" inputmode="decimal" size="8"> <span data-t="lon">Longitude</span> <input id="lon" inputmode="decimal" size="8"><br>
+<button id="gps" data-t="gps">Use my location</button> <button id="go" data-t="go">Calculate</button></p>
+<p><span data-t="name">Name from Dishylink (optional)</span><br><input id="name" placeholder="STARLINK-1234"></p>
 <p id="loc"></p>
-<div id="out">Bezig met laden…</div>
-<p><small>Zonder naam: schatting = hoogste Starlink boven 25°. Obstructies worden niet meegerekend. Versie is afgeleid van raket en lanceerdatum. Bronnen: CelesTrak en Launch Library 2.</small></p>
+<div id="out">…</div>
+<p><small data-t="note"></small></p>
+<footer>v1.0 · David Cobbaert</footer>
 <script>
+const LANGS=['nl','en','fr','de','sv','fi','es'];
+const LANG=(navigator.languages||[navigator.language||'en']).map(x=>x.slice(0,2).toLowerCase()).find(x=>LANGS.includes(x))||'en';
+const TXT={"title": ["Starlink lanceerdatum", "Starlink launch date", "Date de lancement Starlink", "Starlink-Startdatum", "Starlink uppskjutningsdatum", "Starlink-laukaisupäivä", "Fecha de lanzamiento Starlink"], "lat": ["Breedtegraad", "Latitude", "Latitude", "Breitengrad", "Latitud", "Leveysaste", "Latitud"], "lon": ["Lengtegraad", "Longitude", "Longitude", "Längengrad", "Longitud", "Pituusaste", "Longitud"], "gps": ["Gebruik mijn locatie", "Use my location", "Utiliser ma position", "Meinen Standort verwenden", "Använd min plats", "Käytä sijaintiani", "Usar mi ubicación"], "go": ["Bereken", "Calculate", "Calculer", "Berechnen", "Beräkna", "Laske", "Calcular"], "name": ["Naam uit Dishylink (optioneel)", "Name from Dishylink (optional)", "Nom dans Dishylink (facultatif)", "Name aus Dishylink (optional)", "Namn från Dishylink (valfritt)", "Nimi Dishylinkistä (valinnainen)", "Nombre en Dishylink (opcional)"], "note": ["Zonder naam: schatting = hoogste Starlink boven 25°. Obstructies worden niet meegerekend. Versie is afgeleid van raket en lanceerdatum. Bronnen: CelesTrak en Launch Library 2.", "Without a name: estimate = highest Starlink above 25°. Obstructions are ignored. Version is derived from rocket and launch date. Sources: CelesTrak and Launch Library 2.", "Sans nom : estimation = Starlink le plus haut au-dessus de 25°. Les obstacles sont ignorés. La version est déduite de la fusée et de la date de lancement. Sources : CelesTrak et Launch Library 2.", "Ohne Namen: Schätzung = höchster Starlink über 25°. Hindernisse werden nicht berücksichtigt. Die Version ist aus Rakete und Startdatum abgeleitet. Quellen: CelesTrak und Launch Library 2.", "Utan namn: uppskattning = högsta Starlink över 25°. Hinder räknas inte med. Versionen härleds från raket och uppskjutningsdatum. Källor: CelesTrak och Launch Library 2.", "Ilman nimeä: arvio = korkein Starlink yli 25°. Esteitä ei huomioida. Versio päätellään raketista ja laukaisupäivästä. Lähteet: CelesTrak ja Launch Library 2.", "Sin nombre: estimación = el Starlink más alto por encima de 25°. No se tienen en cuenta las obstrucciones. La versión se deduce del cohete y la fecha de lanzamiento. Fuentes: CelesTrak y Launch Library 2."], "loading": ["Satellietgegevens laden…", "Loading satellite data…", "Chargement des données satellites…", "Satellitendaten werden geladen…", "Laddar satellitdata…", "Ladataan satelliittitietoja…", "Cargando datos de satélites…"], "loadfail": ["Laden mislukt: ", "Loading failed: ", "Échec du chargement : ", "Laden fehlgeschlagen: ", "Laddningen misslyckades: ", "Lataus epäonnistui: ", "Error al cargar: "], "error": ["Fout: ", "Error: ", "Erreur : ", "Fehler: ", "Fel: ", "Virhe: ", "Error: "], "notfound": ["Satelliet niet gevonden.", "Satellite not found.", "Satellite introuvable.", "Satellit nicht gefunden.", "Satelliten hittades inte.", "Satelliittia ei löytynyt.", "Satélite no encontrado."], "enter": ["Vul je locatie in of typ een satellietnaam.", "Enter your location or a satellite name.", "Saisissez votre position ou un nom de satellite.", "Gib deinen Standort oder einen Satellitennamen ein.", "Ange din plats eller ett satellitnamn.", "Syötä sijaintisi tai satelliitin nimi.", "Introduce tu ubicación o el nombre de un satélite."], "none": ["Geen Starlink boven 25°.", "No Starlink above 25°.", "Aucun Starlink au-dessus de 25°.", "Kein Starlink über 25°.", "Ingen Starlink över 25°.", "Ei Starlinkia yli 25°.", "Ningún Starlink por encima de 25°."], "est": ["geschat", "estimated", "estimation", "geschätzt", "uppskattad", "arvio", "estimado"], "elev": ["hoog", "elevation", "d’élévation", "Elevation", "elevation", "korkeuskulma", "de elevación"], "alt": ["Hoogte", "Altitude", "Altitude", "Höhe", "Höjd", "Korkeus", "Altitud"], "ver": ["Versie", "Version", "Version", "Version", "Version", "Versio", "Versión"], "launched": ["Gelanceerd", "Launched", "Lancé le", "Gestartet", "Uppskjuten", "Laukaistu", "Lanzado"], "days": ["dagen geleden", "days ago", "jours depuis le lancement", "Tage seit dem Start", "dagar sedan", "päivää sitten", "días desde el lanzamiento"], "launch": ["Lancering", "Launch", "Lancement", "Start", "Uppskjutning", "Laukaisu", "Lanzamiento"], "site": ["Basis", "Launch site", "Base de lancement", "Startplatz", "Uppskjutningsplats", "Laukaisupaikka", "Base de lanzamiento"], "rocket": ["Raket", "Rocket", "Fusée", "Rakete", "Raket", "Raketti", "Cohete"], "unknown": ["onbekend", "unknown", "inconnu", "unbekannt", "okänd", "tuntematon", "desconocido"], "unavail": ["tijdelijk niet beschikbaar", "temporarily unavailable", "temporairement indisponible", "vorübergehend nicht verfügbar", "tillfälligt inte tillgänglig", "tilapäisesti ei saatavilla", "no disponible temporalmente"], "test": ["testversie", "test version", "version d’essai", "Testversion", "testversion", "testiversio", "versión de prueba"], "or": ["of", "or", "ou", "oder", "eller", "tai", "o"], "nogeo": ["Deze browser kan geen locatie ophalen.", "This browser cannot get your location.", "Ce navigateur ne peut pas obtenir votre position.", "Dieser Browser kann den Standort nicht ermitteln.", "Webbläsaren kan inte hämta din plats.", "Selain ei voi hakea sijaintiasi.", "Este navegador no puede obtener tu ubicación."], "search": ["Locatie zoeken… (kan 30 seconden duren)", "Finding location… (may take 30 seconds)", "Recherche de la position… (jusqu’à 30 secondes)", "Standort wird gesucht… (bis zu 30 Sekunden)", "Söker plats… (kan ta 30 sekunder)", "Haetaan sijaintia… (voi kestää 30 sekuntia)", "Buscando ubicación… (puede tardar 30 segundos)"], "found": ["Locatie gevonden.", "Location found.", "Position trouvée.", "Standort gefunden.", "Platsen hittades.", "Sijainti löytyi.", "Ubicación encontrada."], "denied": ["Geen toestemming voor locatie. Controleer de rechten van je browser.", "Location permission denied. Check your browser permissions.", "Accès à la position refusé. Vérifiez les autorisations du navigateur.", "Standortzugriff verweigert. Prüfe die Browserberechtigungen.", "Platsåtkomst nekad. Kontrollera webbläsarens behörigheter.", "Sijainnin käyttö estetty. Tarkista selaimen käyttöoikeudet.", "Permiso de ubicación denegado. Revisa los permisos del navegador."], "off": ["Locatie niet beschikbaar. Zet Locatie aan op je gsm.", "Location unavailable. Turn on Location on your phone.", "Position indisponible. Activez la localisation du téléphone.", "Standort nicht verfügbar. Aktiviere den Standort am Handy.", "Platsen är inte tillgänglig. Slå på Plats i telefonen.", "Sijainti ei saatavilla. Laita puhelimen sijainti päälle.", "Ubicación no disponible. Activa la ubicación en tu móvil."], "timeout": ["Zoeken duurde te lang. Probeer bij een raam of vul de locatie zelf in.", "Timed out. Try near a window or enter your location manually.", "Délai dépassé. Essayez près d’une fenêtre ou saisissez la position.", "Zeitüberschreitung. Versuche es am Fenster oder gib den Standort ein.", "Det tog för lång tid. Prova vid ett fönster eller ange platsen själv.", "Aikakatkaisu. Kokeile ikkunan lähellä tai syötä sijainti itse.", "Se agotó el tiempo. Prueba cerca de una ventana o introduce la ubicación a mano."]};
+const t=k=>TXT[k][LANGS.indexOf(LANG)];
+document.documentElement.lang=LANG; document.title=t('title');
+for(const e of document.querySelectorAll('[data-t]'))e.textContent=t(e.dataset.t);
 const $=id=>document.getElementById(id), TTL=3600e3;
 let sats=[];
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-async function getJSON(url){const r=await fetch(url);if(!r.ok){const e=Error((url.includes('celestrak')?'CelesTrak':'Launch Library')+' gaf fout '+r.status);e.status=r.status;throw e}return r.json()}
+async function getJSON(url){const r=await fetch(url);if(!r.ok){const e=Error((url.includes('celestrak')?'CelesTrak':'Launch Library')+': HTTP '+r.status);e.status=r.status;throw e}return r.json()}
 function idb(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('starlink',1);o.onupgradeneeded=()=>o.result.createObjectStore('c');o.onerror=()=>no(o.error);o.onsuccess=()=>{const db=o.result,t=db.transaction('c',mode),q=fn(t.objectStore('c'));t.oncomplete=()=>{db.close();ok(q.result)};t.onerror=()=>{db.close();no(t.error)}}})}
 const DATA='https://raw.githubusercontent.com/david-cobbaert/starlink-satelliet/data/';
 let cat={};
@@ -30,7 +37,7 @@ async function load(){
   }
   cat=c.cat; sats=c.d.map(o=>({o,rec:satellite.json2satrec(o)}));
 }
-async function getData(f){const r=await fetch(DATA+f);if(!r.ok)throw Error('gegevensbestand '+f+' ontbreekt nog ('+r.status+'), controleer de Action op GitHub');return r.json()}
+async function getData(f){const r=await fetch(DATA+f);if(!r.ok)throw Error(f+' HTTP '+r.status);return r.json()}
 function elevation(s,obs,now){
   const p=satellite.propagate(s.rec,now).position; if(!p)return -90;
   const ecf=satellite.eciToEcf(p,satellite.gstime(now));
@@ -39,9 +46,9 @@ function elevation(s,obs,now){
 function launchDate(o){
   const r=cat[o.NORAD_CAT_ID];
   if(r)return {LAUNCH_DATE:r[0],LAUNCH_SITE:r[1]};
-  throw Error('geen lanceergegevens voor '+o.OBJECT_NAME);
+  throw Error(o.OBJECT_NAME+': '+t('unknown'));
 }
-const SITES={AFETR:'Cape Canaveral / Kennedy, Florida',AFWTR:'Vandenberg, Californië'}, extra={};
+const SITES={AFETR:'Cape Canaveral / Kennedy, Florida',AFWTR:'Vandenberg, California'}, extra={};
 async function launchInfo(des,date){
   const key='ll3-'+des, saved=store.get(key); if(saved)return saved;
   if(extra[des]&&Date.now()-extra[des].t<600e3)return extra[des].v;
@@ -55,16 +62,16 @@ async function launchInfo(des,date){
 }
 function version(info,date){
   if(info&&/starship/i.test(info.rocket))return 'V3';
-  if(date<'2019-11-01')return 'V0.9 (testversie)';
+  if(date<'2019-11-01')return 'V0.9 ('+t('test')+')';
   if(date<'2021-06-01')return 'V1.0';
   if(date<'2023-02-27')return 'V1.5';
   if(date>'2023-07-31')return 'V2 Mini';
-  if(!info)return 'V1.5 of V2 Mini';
+  if(!info)return 'V1.5 '+t('or')+' V2 Mini';
   return /Group 6-/.test(info.mission)?'V2 Mini':'V1.5';
 }
 function altitude(s){
   const now=new Date(),p=satellite.propagate(s.rec,now).position;
-  return p?satellite.eciToGeodetic(p,satellite.gstime(now)).height.toFixed(1).replace('.',',')+' km':'onbekend';
+  return p?satellite.eciToGeodetic(p,satellite.gstime(now)).height.toLocaleString(LANG,{minimumFractionDigits:1,maximumFractionDigits:1})+' km':t('unknown');
 }
 let busy=false;
 async function tick(){
@@ -74,39 +81,39 @@ async function tick(){
   try{
     const name=$('name').value.trim().toUpperCase(), lat=parseFloat($('lat').value.replace(',','.')), lon=parseFloat($('lon').value.replace(',','.'));
     let best,el=null;
-    if(name){best=sats.find(s=>s.o.OBJECT_NAME===name);if(!best){$('out').textContent='Satelliet niet gevonden.';return}}
+    if(name){best=sats.find(s=>s.o.OBJECT_NAME===name);if(!best){$('out').textContent=t('notfound');return}}
     else{
-      if(isNaN(lat)||isNaN(lon)){$('out').textContent='Vul je locatie in of typ een satellietnaam.';return}
+      if(isNaN(lat)||isNaN(lon)){$('out').textContent=t('enter');return}
       const obs={latitude:satellite.degreesToRadians(lat),longitude:satellite.degreesToRadians(lon),height:0},now=new Date();
       el=25; for(const s of sats){const e=elevation(s,obs,now);if(e>el){el=e;best=s}}
-      if(!best){$('out').textContent='Geen Starlink boven 25°.';return}
+      if(!best){$('out').textContent=t('none');return}
     }
     const rec=await launchDate(best.o), d=rec.LAUNCH_DATE, info=await launchInfo(best.o.OBJECT_ID.slice(0,8),d);
     const days=Math.floor((Date.now()-new Date(d))/864e5);
-    $('out').textContent=best.o.OBJECT_NAME+(el===null?'':' (geschat, '+el.toFixed(1)+'° hoog)')+
-      '\nHoogte: '+altitude(best)+'\nVersie: '+version(info,d)+'\nGelanceerd: '+new Date(d).toLocaleDateString('nl-BE',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})+
-      '\n'+days+' dagen geleden\nLancering: '+best.o.OBJECT_ID.slice(0,8)+
-      '\nBasis: '+(info?info.pad:SITES[rec.LAUNCH_SITE]||rec.LAUNCH_SITE||'onbekend')+
-      '\nRaket: '+(info?info.rocket:'tijdelijk niet beschikbaar');
-  }catch(e){pause=Date.now()+60e3;$('out').textContent='Fout: '+e.message+' (nieuwe poging over 1 minuut)'}
+    $('out').textContent=best.o.OBJECT_NAME+(el===null?'':' ('+t('est')+', '+el.toFixed(1)+'° '+t('elev')+')')+
+      '\n'+t('alt')+': '+altitude(best)+'\n'+t('ver')+': '+version(info,d)+'\n'+t('launched')+': '+new Date(d).toLocaleDateString(LANG,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})+
+      '\n'+days+' '+t('days')+'\n'+t('launch')+': '+best.o.OBJECT_ID.slice(0,8)+
+      '\n'+t('site')+': '+(info?info.pad:SITES[rec.LAUNCH_SITE]||rec.LAUNCH_SITE||t('unknown'))+
+      '\n'+t('rocket')+': '+(info?info.rocket:t('unavail'));
+  }catch(e){pause=Date.now()+60e3;$('out').textContent=t('error')+e.message}
   finally{busy=false}
 }
 $('gps').onclick=()=>{
   const say=t=>$('loc').textContent=t;
-  if(!navigator.geolocation){say('Deze browser kan geen locatie ophalen.');return}
-  say('Locatie zoeken… (kan 30 seconden duren)');
+  if(!navigator.geolocation){say(t('nogeo'));return}
+  say(t('search'));
   navigator.geolocation.getCurrentPosition(p=>{
     for(const [k,v] of [['lat',p.coords.latitude],['lon',p.coords.longitude]]){$(k).value=v.toFixed(3);store.set(k,$(k).value)}
-    say('Locatie gevonden.');tick();
-  },e=>say(e.code===1?'Geen toestemming voor locatie. Controleer de rechten van Chrome in Android.':e.code===2?'Locatie niet beschikbaar. Zet Locatie aan op je gsm.':'Zoeken duurde te lang. Probeer bij een raam of vul de locatie zelf in.'),{timeout:30000,maximumAge:600000});
+    say(t('found'));tick();
+  },e=>say(e.code===1?t('denied'):e.code===2?t('off'):t('timeout')),{timeout:30000,maximumAge:600000});
 };
 let loading=false;
 async function start(){
-  if(loading)return; loading=true; $('out').textContent='Satellietgegevens laden…';
+  if(loading)return; loading=true; $('out').textContent=t('loading');
   try{
-    if(!window.satellite||!satellite.json2satrec)throw Error('rekenbibliotheek niet geladen');
+    if(!window.satellite||!satellite.json2satrec)throw Error('satellite.js');
     await load(); loading=false; tick();
-  }catch(e){loading=false;$('out').textContent='Laden mislukt: '+e.message+'\nOpen dit bestand in Chrome, Edge of Safari, niet in een voorbeeldweergave.'}
+  }catch(e){loading=false;$('out').textContent=t('loadfail')+e.message}
 }
 $('go').onclick=tick; let pause=0, loadedAt=Date.now();
 for(const k of ['lat','lon']){$(k).value=store.get(k)||'';$(k).addEventListener('change',()=>store.set(k,$(k).value))}
