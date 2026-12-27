@@ -62,6 +62,10 @@ function version(info,date){
   if(!info)return 'V1.5 of V2 Mini';
   return /Group 6-/.test(info.mission)?'V2 Mini':'V1.5';
 }
+function altitude(s){
+  const now=new Date(),p=satellite.propagate(s.rec,now).position;
+  return p?satellite.eciToGeodetic(p,satellite.gstime(now)).height.toFixed(1).replace('.',',')+' km':'onbekend';
+}
 let busy=false;
 async function tick(){
   if(busy)return;
@@ -80,7 +84,7 @@ async function tick(){
     const rec=await launchDate(best.o), d=rec.LAUNCH_DATE, info=await launchInfo(best.o.OBJECT_ID.slice(0,8),d);
     const days=Math.floor((Date.now()-new Date(d))/864e5);
     $('out').textContent=best.o.OBJECT_NAME+(el===null?'':' (geschat, '+el.toFixed(1)+'° hoog)')+
-      '\nVersie: '+version(info,d)+'\nGelanceerd: '+new Date(d).toLocaleDateString('nl-BE',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})+
+      '\nHoogte: '+altitude(best)+'\nVersie: '+version(info,d)+'\nGelanceerd: '+new Date(d).toLocaleDateString('nl-BE',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})+
       '\n'+days+' dagen geleden\nLancering: '+best.o.OBJECT_ID.slice(0,8)+
       '\nBasis: '+(info?info.pad:SITES[rec.LAUNCH_SITE]||rec.LAUNCH_SITE||'onbekend')+
       '\nRaket: '+(info?info.rocket:'tijdelijk niet beschikbaar');
