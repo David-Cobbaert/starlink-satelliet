@@ -1,10 +1,8 @@
 <!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#000000"><title>Starlink lanceerdatum live</title>
 <script src="https://cdn.jsdelivr.net/npm/satellite.js@6.0.1/dist/satellite.min.js"></script>
-<style>:root{color-scheme:dark}body{background:#000;color:#fff;font-family:system-ui;max-width:32rem;margin:auto;padding:1rem}input,button{background:#000;color:#fff;border:1px solid #fff;border-radius:4px;font-size:1rem;padding:.5rem;margin:.2rem 0}#out{font-size:1.2rem;line-height:1.7;white-space:pre-line}.sterren{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
-.sterren i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #fff2,0 0 14px #fff;opacity:0;animation:val linear infinite}
-.sterren i::after{content:'';position:absolute;top:1px;left:3px;width:180px;height:1px;background:linear-gradient(90deg,#fff,transparent)}
-@keyframes val{0%{transform:rotate(-45deg) translateX(0);opacity:1}70%{opacity:1}100%{transform:rotate(-45deg) translateX(-900px);opacity:0}}
+<style>:root{color-scheme:dark}body{background:#000;color:#fff;font-family:system-ui;max-width:32rem;margin:auto;padding:1rem}input,button{background:#000;color:#fff;border:1px solid #fff;border-radius:4px;font-size:1rem;padding:.5rem;margin:.2rem 0}#out{font-size:1.2rem;line-height:1.7;white-space:pre-line}.hemel{position:fixed;top:0;left:0;width:100vw;height:100lvh;z-index:-1;pointer-events:none}
+#melkweg{background:radial-gradient(ellipse at center,#100826,#060212)}
 </style></head><body>
 <h1>Starlink lanceerdatum</h1>
 <p>Breedtegraad <input id="lat" inputmode="decimal" size="8"> Lengtegraad <input id="lon" inputmode="decimal" size="8"><br>
@@ -113,8 +111,45 @@ setInterval(()=>{
   if(Date.now()-loadedAt>TTL){loadedAt=Date.now();load().catch(()=>{})}
   tick();
 },1000); start();
-</script><div class="sterren" id="sterren"></div>
+</script><canvas class="hemel" id="melkweg"></canvas><canvas class="hemel" id="hemel"></canvas>
 <script>
-for(let n=0;n<10;n++){const i=document.createElement('i');i.style.cssText=`top:${Math.random()*60-10}%;left:${20+Math.random()*100}%;animation-duration:${2+Math.random()*3}s;animation-delay:${Math.random()*8}s`;document.getElementById('sterren').appendChild(i)}
+(()=>{
+const bg=document.getElementById('melkweg'),fg=document.getElementById('hemel'),b=bg.getContext('2d'),f=fg.getContext('2d');
+const R=Math.random, gauss=()=>(R()+R()+R()+R()-2)/2, colors=['255,255,255','150,200,255','255,225,160','255,170,210'];
+let w=0,h=0,stars=[],shots=[],last=0;
+function dot(x,y,r,c){b.fillStyle=c;b.beginPath();b.arc(x,y,r,0,7);b.fill()}
+function init(){
+  w=bg.clientWidth;h=bg.clientHeight;const d=devicePixelRatio||1;
+  for(const c of [bg,fg]){c.width=w*d;c.height=h*d;c.getContext('2d').setTransform(d,0,0,d,0,0)}
+  const len=Math.hypot(w,h);
+  b.save();b.translate(w/2,h/2);b.rotate(-0.6);
+  for(let i=0;i<120;i++){
+    const x=(R()-.5)*len,y=gauss()*w*.22,r=30+R()*70,g=b.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,['rgba(120,80,190,.07)','rgba(70,100,190,.06)','rgba(190,110,150,.05)'][i%3]);g.addColorStop(1,'rgba(0,0,0,0)');
+    dot(x,y,r,g);
+  }
+  for(let i=0;i<9000;i++)dot((R()-.5)*len,gauss()*w*.45,R()*.7,`rgba(220,215,255,${R()*.6})`);
+  b.restore();
+  for(let i=0;i<1500;i++)dot(R()*w,R()*h,R()*.6,`rgba(255,255,255,${R()*.5})`);
+  stars=Array.from({length:600},()=>({x:R()*w,y:R()*h,r:R()*1.1+.2,p:R()*6.3,v:.5+R()*2}));
+}
+function frame(t){
+  const dt=Math.min((t-last)/1000,.05);last=t;
+  f.clearRect(0,0,w,h);
+  for(const s of stars){f.fillStyle=`rgba(255,255,255,${.55+.45*Math.sin(s.p+t/1000*s.v)})`;f.beginPath();f.arc(s.x,s.y,s.r,0,7);f.fill()}
+  if(R()<.6*dt){const a=Math.PI*(.6+R()*.3),v=500+R()*500;shots.push({x:w*(.2+R()),y:R()*h*.5,dx:Math.cos(a)*v,dy:Math.sin(a)*v,len:80+R()*140,age:0,c:colors[R()*4|0]})}
+  shots=shots.filter(s=>s.age<1.2);
+  for(const s of shots){
+    s.age+=dt;s.x+=s.dx*dt;s.y+=s.dy*dt;
+    const n=Math.hypot(s.dx,s.dy),x=s.x-s.dx/n*s.len,y=s.y-s.dy/n*s.len,o=Math.max(0,1-s.age/1.2),g=f.createLinearGradient(s.x,s.y,x,y);
+    g.addColorStop(0,`rgba(${s.c},${o})`);g.addColorStop(1,`rgba(${s.c},0)`);
+    f.strokeStyle=g;f.lineWidth=2;f.beginPath();f.moveTo(s.x,s.y);f.lineTo(x,y);f.stroke();
+    f.fillStyle=`rgba(${s.c},${o})`;f.beginPath();f.arc(s.x,s.y,1.8,0,7);f.fill();
+  }
+  requestAnimationFrame(frame);
+}
+addEventListener('resize',()=>{if(bg.clientWidth!==w)init()});
+init();requestAnimationFrame(frame);
+})();
 </script>
 </body></html>
