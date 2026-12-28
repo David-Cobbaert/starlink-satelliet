@@ -13,7 +13,7 @@
 <canvas id="sky" hidden style="width:100%;max-width:22rem;aspect-ratio:1;margin:1rem auto 0;flex:none"></canvas>
 <p><span data-t="dish">Dish direction (° from north)</span> <input id="dish" inputmode="numeric" size="4" value="315"></p>
 <p><small data-t="note"></small></p>
-<footer>v1.4 · David Cobbaert</footer>
+<footer>v1.5 · David Cobbaert</footer>
 <script>
 const LANGS=['nl','en','fr','de','sv','fi','es'];
 const LANG=(navigator.languages||[navigator.language||'en']).map(x=>x.slice(0,2).toLowerCase()).find(x=>LANGS.includes(x))||'en';
@@ -83,20 +83,20 @@ function sky(s,lat,lon){
   const a=satellite.ecfToLookAngles({latitude:satellite.degreesToRadians(lat),longitude:satellite.degreesToRadians(lon),height:0},satellite.eciToEcf(p,satellite.gstime(now)));
   const az=a.azimuth*180/Math.PI, el=a.elevation*180/Math.PI;
   if(s.o.OBJECT_NAME!==trailName||Date.now()-trailTime>10000){trail=[];trailName=s.o.OBJECT_NAME}
-  trailTime=Date.now(); if(el>0)trail.push([az,el]); if(trail.length>900)trail.shift();
+  trailTime=Date.now(); if(el>=30)trail.push([az,el]); if(trail.length>900)trail.shift();
   c.hidden=false;
   const size=c.clientWidth,d=devicePixelRatio||1,g=c.getContext('2d'),m=size/2,R=m-20;
   c.width=c.height=size*d; g.setTransform(d,0,0,d,0,0);
-  const rad=x=>(x-90)*Math.PI/180, xy=(az,el)=>{const r=R*(90-el)/90;return [m+r*Math.cos(rad(az)),m+r*Math.sin(rad(az))]};
+  const rad=x=>(x-90)*Math.PI/180, xy=(az,el)=>{const r=R*(90-el)/60;return [m+r*Math.cos(rad(az)),m+r*Math.sin(rad(az))]};
   const dir=parseFloat($('dish').value.replace(',','.'));
   g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.arc(m,m,R,0,7);g.fill();
   if(!isNaN(dir)){g.fillStyle='rgba(106,176,255,.18)';g.beginPath();g.moveTo(m,m);g.arc(m,m,R,rad(dir-50),rad(dir+50));g.fill();
-    g.strokeStyle='#6ab0ff';g.beginPath();g.moveTo(m,m);g.lineTo(...xy(dir,0));g.stroke()}
+    g.strokeStyle='#6ab0ff';g.beginPath();g.moveTo(m,m);g.lineTo(...xy(dir,30));g.stroke()}
   g.strokeStyle='rgba(255,255,255,.3)';g.fillStyle='rgba(255,255,255,.7)';g.font='11px system-ui';g.textAlign='center';g.textBaseline='middle';
-  for(const e of [0,30,60]){g.beginPath();g.arc(m,m,R*(90-e)/90,0,7);g.stroke();g.fillText(e+'°',m,m+R*(90-e)/90-8)}
-  t('compass').split(' ').forEach((l,i)=>{g.beginPath();g.moveTo(m,m);g.lineTo(...xy(i*90,0));g.stroke();g.fillText(l,...xy(i*90,-45/R*10))});
+  for(const e of [30,55,80]){g.beginPath();g.arc(m,m,R*(90-e)/60,0,7);g.stroke();g.fillText(e+'°',m,m+R*(90-e)/60-8)}
+  t('compass').split(' ').forEach((l,i)=>{g.beginPath();g.moveTo(m,m);g.lineTo(...xy(i*90,30));g.stroke();g.fillText(l,...xy(i*90,30-600/R))});
   if(!isNaN(dir)){g.fillStyle='#6ab0ff';g.fillRect(m-7,m-4,14,8)}
-  if(el<=0)return;
+  if(el<30)return;
   g.strokeStyle='#ffd166';g.lineWidth=2;g.beginPath();trail.forEach((q,i)=>g[i?'lineTo':'moveTo'](...xy(...q)));g.stroke();
   const [x,y]=xy(az,el);g.fillStyle='#fff';g.beginPath();g.arc(x,y,5,0,7);g.fill();g.fillText(s.o.OBJECT_NAME,Math.min(Math.max(x,45),size-45),y-12);
 }
