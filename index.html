@@ -11,7 +11,7 @@
 <p id="loc"></p>
 <div id="out">…</div>
 <p><small data-t="note"></small></p>
-<footer>v1.0 · David Cobbaert</footer>
+<footer>v1.1 · David Cobbaert</footer>
 <script>
 const LANGS=['nl','en','fr','de','sv','fi','es'];
 const LANG=(navigator.languages||[navigator.language||'en']).map(x=>x.slice(0,2).toLowerCase()).find(x=>LANGS.includes(x))||'en';
@@ -39,7 +39,7 @@ async function load(){
 }
 async function getData(f){const r=await fetch(DATA+f);if(!r.ok)throw Error(f+' HTTP '+r.status);return r.json()}
 function elevation(s,obs,now){
-  const p=satellite.propagate(s.rec,now).position; if(!p)return -90;
+  const p=satellite.propagate(s.rec,now)?.position; if(!p)return -90;
   const ecf=satellite.eciToEcf(p,satellite.gstime(now));
   return satellite.ecfToLookAngles(obs,ecf).elevation*180/Math.PI;
 }
@@ -70,7 +70,7 @@ function version(info,date){
   return /Group 6-/.test(info.mission)?'V2 Mini':'V1.5';
 }
 function altitude(s){
-  const now=new Date(),p=satellite.propagate(s.rec,now).position;
+  const now=new Date(),p=satellite.propagate(s.rec,now)?.position;
   return p?satellite.eciToGeodetic(p,satellite.gstime(now)).height.toLocaleString(LANG,{minimumFractionDigits:1,maximumFractionDigits:1})+' km':t('unknown');
 }
 let busy=false;
