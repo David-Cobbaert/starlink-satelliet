@@ -13,7 +13,7 @@
 <canvas id="sky" hidden style="width:100%;max-width:22rem;aspect-ratio:1;margin:1rem auto 0;flex:none"></canvas>
 <p><span data-t="dish">Dish direction (° from north)</span> <input id="dish" inputmode="numeric" size="4" value="315"></p>
 <p><small data-t="note"></small></p>
-<footer>v1.5 · David Cobbaert</footer>
+<footer>v1.6 · David Cobbaert</footer>
 <script>
 const LANGS=['nl','en','fr','de','sv','fi','es'];
 const LANG=(navigator.languages||[navigator.language||'en']).map(x=>x.slice(0,2).toLowerCase()).find(x=>LANGS.includes(x))||'en';
@@ -120,8 +120,7 @@ async function tick(){
     $('out').textContent=best.o.OBJECT_NAME+(el===null?'':' ('+t('est')+', '+el.toFixed(1)+'° '+t('elev')+')')+
       '\n'+t('alt')+': '+altitude(best)+'\n'+t('ver')+': '+version(info,d)+'\n'+t('launched')+': '+new Date(d).toLocaleDateString(LANG,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})+
       '\n'+days+' '+t('days')+'\n'+t('launch')+': '+best.o.OBJECT_ID.slice(0,8)+
-      '\n'+t('site')+': '+(info?info.pad:SITES[rec.LAUNCH_SITE]||rec.LAUNCH_SITE||t('unknown'))+
-      '\n'+t('rocket')+': '+(info?info.rocket:t('unavail'));
+      '\n'+t('site')+': '+(info?info.pad:SITES[rec.LAUNCH_SITE]||rec.LAUNCH_SITE||t('unknown'));
     sky(best,lat,lon);
   }catch(e){pause=Date.now()+60e3;$('out').textContent=t('error')+e.message}
   finally{busy=false}
