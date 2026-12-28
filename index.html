@@ -1,5 +1,5 @@
 <!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#000000"><title>Starlink satellite info</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="Starlink Satellites"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#000000"><title>Starlink satellite info</title>
 <script src="https://cdn.jsdelivr.net/npm/satellite.js@6.0.1/dist/satellite.min.js"></script>
 <style>:root{color-scheme:dark}body{background:#000;color:#fff;font-family:system-ui;max-width:32rem;margin:0 auto;padding:1rem;box-sizing:border-box;min-height:100dvh;display:flex;flex-direction:column}footer{margin-top:auto;padding-top:1rem;text-align:center;font-size:.7rem;opacity:.7}body>p,body>h1,body>#out{width:100%}summary{cursor:pointer;padding:.5rem 0}#mapopts{text-align:center}input,button{background:#000;color:#fff;border:1px solid #fff;border-radius:4px;font-size:1rem;padding:.5rem;margin:.2rem 0}#out{font-size:1.2rem;line-height:1.7;white-space:pre-line}.hemel{position:fixed;top:0;left:0;width:100vw;height:100lvh;z-index:-1;pointer-events:none}
 #melkweg{background:radial-gradient(ellipse at center,#100826,#060212)}
@@ -18,7 +18,7 @@
 <canvas id="sky" hidden style="width:100%;max-width:22rem;aspect-ratio:1;margin:1rem auto 0;flex:none"></canvas>
 <div id="mapopts" hidden><label><input type="checkbox" id="rot"> <span data-t="rotate">Rotate with compass</span></label> <span id="rotmsg"></span><br><small data-t="hint"></small></div>
 <p><small data-t="note"></small></p>
-<footer>v2.1 · David Cobbaert</footer>
+<footer>v2.2 · David Cobbaert</footer>
 <script>
 const LANGS=['nl','en','fr','de','sv','fi','es'];
 const LANG=(navigator.languages||[navigator.language||'en']).map(x=>x.slice(0,2).toLowerCase()).find(x=>LANGS.includes(x))||'en';
