@@ -1,23 +1,27 @@
 <!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#000000"><title>Starlink lanceerdatum live</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#000000"><title>Starlink satellite info</title>
 <script src="https://cdn.jsdelivr.net/npm/satellite.js@6.0.1/dist/satellite.min.js"></script>
-<style>:root{color-scheme:dark}body{background:#000;color:#fff;font-family:system-ui;max-width:32rem;margin:0 auto;padding:1rem;box-sizing:border-box;min-height:100dvh;display:flex;flex-direction:column}footer{margin-top:auto;padding-top:1rem;text-align:center;font-size:.7rem;opacity:.7}body>p,body>h1,body>#out{width:100%}input,button{background:#000;color:#fff;border:1px solid #fff;border-radius:4px;font-size:1rem;padding:.5rem;margin:.2rem 0}#out{font-size:1.2rem;line-height:1.7;white-space:pre-line}.hemel{position:fixed;top:0;left:0;width:100vw;height:100lvh;z-index:-1;pointer-events:none}
+<style>:root{color-scheme:dark}body{background:#000;color:#fff;font-family:system-ui;max-width:32rem;margin:0 auto;padding:1rem;box-sizing:border-box;min-height:100dvh;display:flex;flex-direction:column}footer{margin-top:auto;padding-top:1rem;text-align:center;font-size:.7rem;opacity:.7}body>p,body>h1,body>#out{width:100%}summary{cursor:pointer;padding:.5rem 0}#mapopts{text-align:center}input,button{background:#000;color:#fff;border:1px solid #fff;border-radius:4px;font-size:1rem;padding:.5rem;margin:.2rem 0}#out{font-size:1.2rem;line-height:1.7;white-space:pre-line}.hemel{position:fixed;top:0;left:0;width:100vw;height:100lvh;z-index:-1;pointer-events:none}
 #melkweg{background:radial-gradient(ellipse at center,#100826,#060212)}
 </style></head><body>
-<h1 data-t="title">Starlink launch date</h1>
+<h1 data-t="title">Starlink satellite info</h1>
+<details id="cfg"><summary data-t="settings">Settings</summary>
 <p><span data-t="lat">Latitude</span> <input id="lat" inputmode="decimal" size="8"><br><span data-t="lon">Longitude</span> <input id="lon" inputmode="decimal" size="8"><br>
 <button id="gps" data-t="gps">Use my location</button> <button id="go" data-t="go">Calculate</button></p>
-<p><span data-t="name">Starlink satellite name (optional)</span><br><input id="name" placeholder="STARLINK-1234"></p>
 <p id="loc"></p>
-<div id="out">…</div>
-<canvas id="sky" hidden style="width:100%;max-width:22rem;aspect-ratio:1;margin:1rem auto 0;flex:none"></canvas>
 <p><span data-t="dish">Dish direction (° from north)</span> <input id="dish" inputmode="numeric" size="4" value="315"></p>
+</details>
+<p><span data-t="name">Starlink satellite name (optional)</span><br><input id="name" placeholder="STARLINK-1234"></p>
+<div id="out">…</div>
+<div id="next"></div>
+<canvas id="sky" hidden style="width:100%;max-width:22rem;aspect-ratio:1;margin:1rem auto 0;flex:none"></canvas>
+<div id="mapopts" hidden><label><input type="checkbox" id="rot"> <span data-t="rotate">Rotate with compass</span></label> <span id="rotmsg"></span><br><small data-t="hint"></small></div>
 <p><small data-t="note"></small></p>
-<footer>v1.6 · David Cobbaert</footer>
+<footer>v2.0 · David Cobbaert</footer>
 <script>
 const LANGS=['nl','en','fr','de','sv','fi','es'];
 const LANG=(navigator.languages||[navigator.language||'en']).map(x=>x.slice(0,2).toLowerCase()).find(x=>LANGS.includes(x))||'en';
-const TXT={"title": ["Starlink lanceerdatum", "Starlink launch date", "Date de lancement Starlink", "Starlink-Startdatum", "Starlink uppskjutningsdatum", "Starlink-laukaisupäivä", "Fecha de lanzamiento Starlink"], "lat": ["Breedtegraad", "Latitude", "Latitude", "Breitengrad", "Latitud", "Leveysaste", "Latitud"], "lon": ["Lengtegraad", "Longitude", "Longitude", "Längengrad", "Longitud", "Pituusaste", "Longitud"], "gps": ["Gebruik mijn locatie", "Use my location", "Utiliser ma position", "Meinen Standort verwenden", "Använd min plats", "Käytä sijaintiani", "Usar mi ubicación"], "go": ["Bereken", "Calculate", "Calculer", "Berechnen", "Beräkna", "Laske", "Calcular"], "name": ["Starlink satelliet naam (optioneel)", "Starlink satellite name (optional)", "Nom du satellite Starlink (facultatif)", "Name des Starlink-Satelliten (optional)", "Starlink-satellitens namn (valfritt)", "Starlink-satelliitin nimi (valinnainen)", "Nombre del satélite Starlink (opcional)"], "note": ["Zonder naam: schatting = hoogste Starlink boven 25°. Obstructies worden niet meegerekend. Versie is afgeleid van raket en lanceerdatum. Bronnen: CelesTrak en Launch Library 2.", "Without a name: estimate = highest Starlink above 25°. Obstructions are ignored. Version is derived from rocket and launch date. Sources: CelesTrak and Launch Library 2.", "Sans nom : estimation = Starlink le plus haut au-dessus de 25°. Les obstacles sont ignorés. La version est déduite de la fusée et de la date de lancement. Sources : CelesTrak et Launch Library 2.", "Ohne Namen: Schätzung = höchster Starlink über 25°. Hindernisse werden nicht berücksichtigt. Die Version ist aus Rakete und Startdatum abgeleitet. Quellen: CelesTrak und Launch Library 2.", "Utan namn: uppskattning = högsta Starlink över 25°. Hinder räknas inte med. Versionen härleds från raket och uppskjutningsdatum. Källor: CelesTrak och Launch Library 2.", "Ilman nimeä: arvio = korkein Starlink yli 25°. Esteitä ei huomioida. Versio päätellään raketista ja laukaisupäivästä. Lähteet: CelesTrak ja Launch Library 2.", "Sin nombre: estimación = el Starlink más alto por encima de 25°. No se tienen en cuenta las obstrucciones. La versión se deduce del cohete y la fecha de lanzamiento. Fuentes: CelesTrak y Launch Library 2."], "loading": ["Satellietgegevens laden…", "Loading satellite data…", "Chargement des données satellites…", "Satellitendaten werden geladen…", "Laddar satellitdata…", "Ladataan satelliittitietoja…", "Cargando datos de satélites…"], "loadfail": ["Laden mislukt: ", "Loading failed: ", "Échec du chargement : ", "Laden fehlgeschlagen: ", "Laddningen misslyckades: ", "Lataus epäonnistui: ", "Error al cargar: "], "error": ["Fout: ", "Error: ", "Erreur : ", "Fehler: ", "Fel: ", "Virhe: ", "Error: "], "notfound": ["Satelliet niet gevonden.", "Satellite not found.", "Satellite introuvable.", "Satellit nicht gefunden.", "Satelliten hittades inte.", "Satelliittia ei löytynyt.", "Satélite no encontrado."], "enter": ["Vul je locatie in of typ een satellietnaam.", "Enter your location or a satellite name.", "Saisissez votre position ou un nom de satellite.", "Gib deinen Standort oder einen Satellitennamen ein.", "Ange din plats eller ett satellitnamn.", "Syötä sijaintisi tai satelliitin nimi.", "Introduce tu ubicación o el nombre de un satélite."], "none": ["Geen Starlink boven 25°.", "No Starlink above 25°.", "Aucun Starlink au-dessus de 25°.", "Kein Starlink über 25°.", "Ingen Starlink över 25°.", "Ei Starlinkia yli 25°.", "Ningún Starlink por encima de 25°."], "est": ["geschat", "estimated", "estimation", "geschätzt", "uppskattad", "arvio", "estimado"], "elev": ["hoog", "elevation", "d’élévation", "Elevation", "elevation", "korkeuskulma", "de elevación"], "alt": ["Hoogte", "Altitude", "Altitude", "Höhe", "Höjd", "Korkeus", "Altitud"], "ver": ["Versie", "Version", "Version", "Version", "Version", "Versio", "Versión"], "launched": ["Gelanceerd", "Launched", "Lancé le", "Gestartet", "Uppskjuten", "Laukaistu", "Lanzado"], "days": ["dagen geleden", "days ago", "jours depuis le lancement", "Tage seit dem Start", "dagar sedan", "päivää sitten", "días desde el lanzamiento"], "launch": ["Lancering", "Launch", "Lancement", "Start", "Uppskjutning", "Laukaisu", "Lanzamiento"], "site": ["Basis", "Launch site", "Base de lancement", "Startplatz", "Uppskjutningsplats", "Laukaisupaikka", "Base de lanzamiento"], "rocket": ["Raket", "Rocket", "Fusée", "Rakete", "Raket", "Raketti", "Cohete"], "unknown": ["onbekend", "unknown", "inconnu", "unbekannt", "okänd", "tuntematon", "desconocido"], "unavail": ["tijdelijk niet beschikbaar", "temporarily unavailable", "temporairement indisponible", "vorübergehend nicht verfügbar", "tillfälligt inte tillgänglig", "tilapäisesti ei saatavilla", "no disponible temporalmente"], "test": ["testversie", "test version", "version d’essai", "Testversion", "testversion", "testiversio", "versión de prueba"], "or": ["of", "or", "ou", "oder", "eller", "tai", "o"], "nogeo": ["Deze browser kan geen locatie ophalen.", "This browser cannot get your location.", "Ce navigateur ne peut pas obtenir votre position.", "Dieser Browser kann den Standort nicht ermitteln.", "Webbläsaren kan inte hämta din plats.", "Selain ei voi hakea sijaintiasi.", "Este navegador no puede obtener tu ubicación."], "search": ["Locatie zoeken… (kan 30 seconden duren)", "Finding location… (may take 30 seconds)", "Recherche de la position… (jusqu’à 30 secondes)", "Standort wird gesucht… (bis zu 30 Sekunden)", "Söker plats… (kan ta 30 sekunder)", "Haetaan sijaintia… (voi kestää 30 sekuntia)", "Buscando ubicación… (puede tardar 30 segundos)"], "found": ["Locatie gevonden.", "Location found.", "Position trouvée.", "Standort gefunden.", "Platsen hittades.", "Sijainti löytyi.", "Ubicación encontrada."], "denied": ["Geen toestemming voor locatie. Controleer de rechten van je browser.", "Location permission denied. Check your browser permissions.", "Accès à la position refusé. Vérifiez les autorisations du navigateur.", "Standortzugriff verweigert. Prüfe die Browserberechtigungen.", "Platsåtkomst nekad. Kontrollera webbläsarens behörigheter.", "Sijainnin käyttö estetty. Tarkista selaimen käyttöoikeudet.", "Permiso de ubicación denegado. Revisa los permisos del navegador."], "off": ["Locatie niet beschikbaar. Zet Locatie aan op je gsm.", "Location unavailable. Turn on Location on your phone.", "Position indisponible. Activez la localisation du téléphone.", "Standort nicht verfügbar. Aktiviere den Standort am Handy.", "Platsen är inte tillgänglig. Slå på Plats i telefonen.", "Sijainti ei saatavilla. Laita puhelimen sijainti päälle.", "Ubicación no disponible. Activa la ubicación en tu móvil."], "timeout": ["Zoeken duurde te lang. Probeer bij een raam of vul de locatie zelf in.", "Timed out. Try near a window or enter your location manually.", "Délai dépassé. Essayez près d’une fenêtre ou saisissez la position.", "Zeitüberschreitung. Versuche es am Fenster oder gib den Standort ein.", "Det tog för lång tid. Prova vid ett fönster eller ange platsen själv.", "Aikakatkaisu. Kokeile ikkunan lähellä tai syötä sijainti itse.", "Se agotó el tiempo. Prueba cerca de una ventana o introduce la ubicación a mano."], "dish": ["Richting schotel (° vanaf noord)", "Dish direction (° from north)", "Direction de l’antenne (° depuis le nord)", "Ausrichtung der Antenne (° ab Norden)", "Parabolens riktning (° från norr)", "Lautasen suunta (° pohjoisesta)", "Orientación de la antena (° desde el norte)"], "compass": ["N O Z W", "N E S W", "N E S O", "N O S W", "N Ö S V", "P I E L", "N E S O"]};
+const TXT={"title": ["Starlink satelliet info", "Starlink satellite info", "Infos satellite Starlink", "Starlink-Satelliteninfo", "Starlink satellitinfo", "Starlink-satelliittitiedot", "Información de satélite Starlink"], "lat": ["Breedtegraad", "Latitude", "Latitude", "Breitengrad", "Latitud", "Leveysaste", "Latitud"], "lon": ["Lengtegraad", "Longitude", "Longitude", "Längengrad", "Longitud", "Pituusaste", "Longitud"], "gps": ["Gebruik mijn locatie", "Use my location", "Utiliser ma position", "Meinen Standort verwenden", "Använd min plats", "Käytä sijaintiani", "Usar mi ubicación"], "go": ["Bereken", "Calculate", "Calculer", "Berechnen", "Beräkna", "Laske", "Calcular"], "name": ["Starlink satelliet naam (optioneel)", "Starlink satellite name (optional)", "Nom du satellite Starlink (facultatif)", "Name des Starlink-Satelliten (optional)", "Starlink-satellitens namn (valfritt)", "Starlink-satelliitin nimi (valinnainen)", "Nombre del satélite Starlink (opcional)"], "note": ["Zonder naam is dit een schatting: de hoogste Starlink boven 25° binnen de schotelrichting, buiten geblokkeerde zones, elke 15 s opnieuw gekozen. Recent gelanceerde en lage satellieten tellen niet mee. Versie is afgeleid. Bronnen: CelesTrak en Launch Library 2.", "Without a name this is an estimate: the highest Starlink above 25° within the dish direction, outside blocked zones, re-chosen every 15 s. Recently launched and low satellites are ignored. Version is derived. Sources: CelesTrak and Launch Library 2.", "Sans nom, c’est une estimation : le Starlink le plus haut au-dessus de 25° dans la direction de l’antenne, hors zones obstruées, choisi toutes les 15 s. Les satellites récents ou bas sont ignorés. La version est déduite. Sources : CelesTrak et Launch Library 2.", "Ohne Namen ist es eine Schätzung: der höchste Starlink über 25° in Antennenrichtung, außerhalb verdeckter Zonen, alle 15 s neu gewählt. Neue und tief fliegende Satelliten zählen nicht. Version ist abgeleitet. Quellen: CelesTrak und Launch Library 2.", "Utan namn är det en uppskattning: högsta Starlink över 25° i parabolens riktning, utanför skymda områden, vald var 15:e sekund. Nyligen uppskjutna och låga satelliter räknas inte. Versionen är härledd. Källor: CelesTrak och Launch Library 2.", "Ilman nimeä tämä on arvio: korkein Starlink yli 25° lautasen suunnassa, estealueiden ulkopuolella, valitaan 15 s välein. Äskettäin laukaistuja ja matalia ei huomioida. Versio on päätelty. Lähteet: CelesTrak ja Launch Library 2.", "Sin nombre es una estimación: el Starlink más alto por encima de 25° en la dirección de la antena, fuera de zonas obstruidas, elegido cada 15 s. No cuentan los satélites recientes o bajos. La versión es deducida. Fuentes: CelesTrak y Launch Library 2."], "loading": ["Satellietgegevens laden…", "Loading satellite data…", "Chargement des données satellites…", "Satellitendaten werden geladen…", "Laddar satellitdata…", "Ladataan satelliittitietoja…", "Cargando datos de satélites…"], "loadfail": ["Laden mislukt: ", "Loading failed: ", "Échec du chargement : ", "Laden fehlgeschlagen: ", "Laddningen misslyckades: ", "Lataus epäonnistui: ", "Error al cargar: "], "error": ["Fout: ", "Error: ", "Erreur : ", "Fehler: ", "Fel: ", "Virhe: ", "Error: "], "notfound": ["Satelliet niet gevonden.", "Satellite not found.", "Satellite introuvable.", "Satellit nicht gefunden.", "Satelliten hittades inte.", "Satelliittia ei löytynyt.", "Satélite no encontrado."], "enter": ["Vul je locatie in of typ een satellietnaam.", "Enter your location or a satellite name.", "Saisissez votre position ou un nom de satellite.", "Gib deinen Standort oder einen Satellitennamen ein.", "Ange din plats eller ett satellitnamn.", "Syötä sijaintisi tai satelliitin nimi.", "Introduce tu ubicación o el nombre de un satélite."], "none": ["Geen Starlink boven 25°.", "No Starlink above 25°.", "Aucun Starlink au-dessus de 25°.", "Kein Starlink über 25°.", "Ingen Starlink över 25°.", "Ei Starlinkia yli 25°.", "Ningún Starlink por encima de 25°."], "est": ["geschat", "estimated", "estimation", "geschätzt", "uppskattad", "arvio", "estimado"], "elev": ["hoog", "elevation", "d’élévation", "Elevation", "elevation", "korkeuskulma", "de elevación"], "alt": ["Hoogte", "Altitude", "Altitude", "Höhe", "Höjd", "Korkeus", "Altitud"], "ver": ["Versie", "Version", "Version", "Version", "Version", "Versio", "Versión"], "launched": ["Gelanceerd", "Launched", "Lancé le", "Gestartet", "Uppskjuten", "Laukaistu", "Lanzado"], "days": ["dagen geleden", "days ago", "jours depuis le lancement", "Tage seit dem Start", "dagar sedan", "päivää sitten", "días desde el lanzamiento"], "launch": ["Lancering", "Launch", "Lancement", "Start", "Uppskjutning", "Laukaisu", "Lanzamiento"], "site": ["Basis", "Launch site", "Base de lancement", "Startplatz", "Uppskjutningsplats", "Laukaisupaikka", "Base de lanzamiento"], "rocket": ["Raket", "Rocket", "Fusée", "Rakete", "Raket", "Raketti", "Cohete"], "unknown": ["onbekend", "unknown", "inconnu", "unbekannt", "okänd", "tuntematon", "desconocido"], "unavail": ["tijdelijk niet beschikbaar", "temporarily unavailable", "temporairement indisponible", "vorübergehend nicht verfügbar", "tillfälligt inte tillgänglig", "tilapäisesti ei saatavilla", "no disponible temporalmente"], "test": ["testversie", "test version", "version d’essai", "Testversion", "testversion", "testiversio", "versión de prueba"], "or": ["of", "or", "ou", "oder", "eller", "tai", "o"], "nogeo": ["Deze browser kan geen locatie ophalen.", "This browser cannot get your location.", "Ce navigateur ne peut pas obtenir votre position.", "Dieser Browser kann den Standort nicht ermitteln.", "Webbläsaren kan inte hämta din plats.", "Selain ei voi hakea sijaintiasi.", "Este navegador no puede obtener tu ubicación."], "search": ["Locatie zoeken… (kan 30 seconden duren)", "Finding location… (may take 30 seconds)", "Recherche de la position… (jusqu’à 30 secondes)", "Standort wird gesucht… (bis zu 30 Sekunden)", "Söker plats… (kan ta 30 sekunder)", "Haetaan sijaintia… (voi kestää 30 sekuntia)", "Buscando ubicación… (puede tardar 30 segundos)"], "found": ["Locatie gevonden.", "Location found.", "Position trouvée.", "Standort gefunden.", "Platsen hittades.", "Sijainti löytyi.", "Ubicación encontrada."], "denied": ["Geen toestemming voor locatie. Controleer de rechten van je browser.", "Location permission denied. Check your browser permissions.", "Accès à la position refusé. Vérifiez les autorisations du navigateur.", "Standortzugriff verweigert. Prüfe die Browserberechtigungen.", "Platsåtkomst nekad. Kontrollera webbläsarens behörigheter.", "Sijainnin käyttö estetty. Tarkista selaimen käyttöoikeudet.", "Permiso de ubicación denegado. Revisa los permisos del navegador."], "off": ["Locatie niet beschikbaar. Zet Locatie aan op je gsm.", "Location unavailable. Turn on Location on your phone.", "Position indisponible. Activez la localisation du téléphone.", "Standort nicht verfügbar. Aktiviere den Standort am Handy.", "Platsen är inte tillgänglig. Slå på Plats i telefonen.", "Sijainti ei saatavilla. Laita puhelimen sijainti päälle.", "Ubicación no disponible. Activa la ubicación en tu móvil."], "timeout": ["Zoeken duurde te lang. Probeer bij een raam of vul de locatie zelf in.", "Timed out. Try near a window or enter your location manually.", "Délai dépassé. Essayez près d’une fenêtre ou saisissez la position.", "Zeitüberschreitung. Versuche es am Fenster oder gib den Standort ein.", "Det tog för lång tid. Prova vid ett fönster eller ange platsen själv.", "Aikakatkaisu. Kokeile ikkunan lähellä tai syötä sijainti itse.", "Se agotó el tiempo. Prueba cerca de una ventana o introduce la ubicación a mano."], "dish": ["Richting schotel (° vanaf noord)", "Dish direction (° from north)", "Direction de l’antenne (° depuis le nord)", "Ausrichtung der Antenne (° ab Norden)", "Parabolens riktning (° från norr)", "Lautasen suunta (° pohjoisesta)", "Orientación de la antena (° desde el norte)"], "compass": ["N O Z W", "N E S W", "N E S O", "N O S W", "N Ö S V", "P I E L", "N E S O"], "settings": ["Instellingen", "Settings", "Réglages", "Einstellungen", "Inställningar", "Asetukset", "Ajustes"], "next": ["Volgende", "Next", "Suivant", "Nächster", "Nästa", "Seuraava", "Siguiente"], "stays": ["blijft", "stays", "reste", "bleibt", "kvar", "pysyy", "se mantiene"], "rotate": ["Meedraaien met kompas", "Rotate with compass", "Tourner avec la boussole", "Mit Kompass drehen", "Rotera med kompassen", "Käännä kompassin mukaan", "Girar con la brújula"], "nocompass": ["Kompas niet beschikbaar.", "Compass not available.", "Boussole indisponible.", "Kompass nicht verfügbar.", "Kompassen är inte tillgänglig.", "Kompassi ei saatavilla.", "Brújula no disponible."], "hint": ["Tik op de kaart om een geblokkeerde richting aan of uit te zetten (rood).", "Tap the map to mark or unmark a blocked direction (red).", "Touchez la carte pour marquer ou retirer une zone obstruée (rouge).", "Tippe auf die Karte, um eine verdeckte Richtung zu markieren (rot).", "Tryck på kartan för att markera eller ta bort ett skymt område (rött).", "Napauta karttaa merkitäksesi tai poistaaksesi esteen (punainen).", "Toca el mapa para marcar o quitar una zona obstruida (rojo)."]};
 const t=k=>TXT[k][LANGS.indexOf(LANG)];
 document.documentElement.lang=LANG; document.title=t('title');
 for(const e of document.querySelectorAll('[data-t]'))e.textContent=t(e.dataset.t);
@@ -75,55 +79,123 @@ function altitude(s){
   const now=new Date(),p=satellite.propagate(s.rec,now)?.position;
   return p?satellite.eciToGeodetic(p,satellite.gstime(now)).height.toLocaleString(LANG,{minimumFractionDigits:1,maximumFractionDigits:1})+' km':t('unknown');
 }
-let trail=[], trailName='', trailTime=0;
-function sky(s,lat,lon){
-  const c=$('sky');
-  if(!s||isNaN(lat)||isNaN(lon)){c.hidden=true;trail=[];trailName='';return}
-  const now=new Date(),p=satellite.propagate(s.rec,now)?.position; if(!p){c.hidden=true;return}
-  const a=satellite.ecfToLookAngles({latitude:satellite.degreesToRadians(lat),longitude:satellite.degreesToRadians(lon),height:0},satellite.eciToEcf(p,satellite.gstime(now)));
-  const az=a.azimuth*180/Math.PI, el=a.elevation*180/Math.PI;
-  if(s.o.OBJECT_NAME!==trailName||Date.now()-trailTime>10000){trail=[];trailName=s.o.OBJECT_NAME}
-  trailTime=Date.now(); if(el>=30)trail.push([az,el]); if(trail.length>900)trail.shift();
-  c.hidden=false;
-  const size=c.clientWidth,d=devicePixelRatio||1,g=c.getContext('2d'),m=size/2,R=m-20;
+const RAD=Math.PI/180, num=id=>parseFloat($(id).value.replace(',','.'));
+const observer=()=>{const lat=num('lat'),lon=num('lon');return isNaN(lat)||isNaN(lon)?null:{latitude:lat*RAD,longitude:lon*RAD,height:0}};
+function look(s,obs,now){
+  const p=satellite.propagate(s.rec,now)?.position; if(!p)return null;
+  const a=satellite.ecfToLookAngles(obs,satellite.eciToEcf(p,satellite.gstime(now)));
+  return {az:(a.azimuth/RAD+360)%360,el:a.elevation/RAD};
+}
+let blocked=new Set(store.get('zones')||[]);
+const cell=(az,el)=>Math.floor(((az+22.5)%360)/45)+'-'+(el<55?0:el<80?1:2);
+function usable(s){
+  const r=cat[s.o.NORAD_CAT_ID]; if(!r)return false;
+  if(Date.now()-new Date(r[0])<60*864e5)return false;
+  return !(s.o.MEAN_MOTION>15.45);
+}
+function pick(obs,when){
+  const dir=num('dish'); let best=null,top=25;
+  for(const s of sats){
+    if(!usable(s))continue;
+    const a=look(s,obs,when); if(!a||a.el<=top)continue;
+    if(!isNaN(dir)&&Math.abs(((a.az-dir)%360+540)%360-180)>50)continue;
+    if(blocked.has(cell(a.az,a.el)))continue;
+    top=a.el;best=s;
+  }
+  return best;
+}
+const slotOf=ms=>Math.floor((ms/1000-12)/15), slotStart=n=>(n*15+12)*1000;
+let plan={key:''};
+function choose(obs){
+  const n=slotOf(Date.now()), key=[n,obs.latitude,obs.longitude,num('dish'),[...blocked],sats.length].join('|');
+  if(plan.key!==key)plan={key,n,cur:pick(obs,new Date()),nxt:pick(obs,new Date(slotStart(n+1)))};
+  return plan;
+}
+let trail=[], trailName='', trailTime=0, view=null, heading=null;
+function sky(s){
+  const obs=observer(), a=s&&obs?look(s,obs,new Date()):null;
+  if(!obs){view=null;trail=[];trailName=''}
+  else{
+    if(!a||s.o.OBJECT_NAME!==trailName||Date.now()-trailTime>10000){trail=[];trailName=a?s.o.OBJECT_NAME:''}
+    trailTime=Date.now(); if(a&&a.el>=30)trail.push([a.az,a.el]); if(trail.length>900)trail.shift();
+    view={a,name:trailName};
+  }
+  draw();
+}
+const turn=()=>$('rot').checked&&heading!==null?heading:0;
+function draw(){
+  const c=$('sky'); c.hidden=$('mapopts').hidden=!view; if(!view)return;
+  const size=c.clientWidth,d=devicePixelRatio||1,g=c.getContext('2d'),m=size/2,R=m-20,h=turn();
   c.width=c.height=size*d; g.setTransform(d,0,0,d,0,0);
-  const rad=x=>(x-90)*Math.PI/180, xy=(az,el)=>{const r=R*(90-el)/60;return [m+r*Math.cos(rad(az)),m+r*Math.sin(rad(az))]};
-  const dir=parseFloat($('dish').value.replace(',','.'));
+  const rad=x=>(x-h-90)*RAD, xy=(az,el)=>{const r=R*(90-el)/60;return [m+r*Math.cos(rad(az)),m+r*Math.sin(rad(az))]};
+  const sector=(from,to,r1,r2)=>{g.beginPath();g.arc(m,m,r2,rad(from),rad(to));g.arc(m,m,r1,rad(to),rad(from),true);g.closePath();g.fill()};
+  const dir=num('dish');
   g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.arc(m,m,R,0,7);g.fill();
-  if(!isNaN(dir)){g.fillStyle='rgba(106,176,255,.18)';g.beginPath();g.moveTo(m,m);g.arc(m,m,R,rad(dir-50),rad(dir+50));g.fill();
+  if(!isNaN(dir)){g.fillStyle='rgba(106,176,255,.18)';sector(dir-50,dir+50,0,R);
     g.strokeStyle='#6ab0ff';g.beginPath();g.moveTo(m,m);g.lineTo(...xy(dir,30));g.stroke()}
+  g.fillStyle='rgba(255,70,70,.45)';
+  for(const z of blocked){const [i,ring]=z.split('-').map(Number),el=[[30,55],[55,80],[80,90]][ring];sector(i*45-22.5,i*45+22.5,R*(90-el[1])/60,R*(90-el[0])/60)}
   g.strokeStyle='rgba(255,255,255,.3)';g.fillStyle='rgba(255,255,255,.7)';g.font='11px system-ui';g.textAlign='center';g.textBaseline='middle';
   for(const e of [30,55,80]){g.beginPath();g.arc(m,m,R*(90-e)/60,0,7);g.stroke();g.fillText(e+'°',m,m+R*(90-e)/60-8)}
   t('compass').split(' ').forEach((l,i)=>{g.beginPath();g.moveTo(m,m);g.lineTo(...xy(i*90,30));g.stroke();g.fillText(l,...xy(i*90,30-600/R))});
   if(!isNaN(dir)){g.fillStyle='#6ab0ff';g.fillRect(m-7,m-4,14,8)}
-  if(el<30)return;
+  const a=view.a; if(!a||a.el<30)return;
   g.strokeStyle='#ffd166';g.lineWidth=2;g.beginPath();trail.forEach((q,i)=>g[i?'lineTo':'moveTo'](...xy(...q)));g.stroke();
-  const [x,y]=xy(az,el);g.fillStyle='#fff';g.beginPath();g.arc(x,y,5,0,7);g.fill();g.fillText(s.o.OBJECT_NAME,Math.min(Math.max(x,45),size-45),y-12);
+  const [x,y]=xy(a.az,a.el);g.fillStyle='#fff';g.beginPath();g.arc(x,y,5,0,7);g.fill();g.fillText(view.name,Math.min(Math.max(x,45),size-45),y-12);
 }
+$('sky').addEventListener('click',e=>{
+  const b=$('sky').getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2,R=b.width/2-20,r=Math.hypot(dx,dy);
+  if(r>R)return;
+  const k=cell((Math.atan2(dy,dx)/RAD+90+turn()+720)%360,90-r/R*60);
+  blocked.has(k)?blocked.delete(k):blocked.add(k); store.set('zones',[...blocked]); draw(); tick();
+});
+function onTurn(e){
+  const v=e.webkitCompassHeading??(e.absolute&&e.alpha!==null?360-e.alpha:null); if(v===null)return;
+  const h=(v+(screen.orientation?.angle||0))%360;
+  if(heading===null||Math.abs(((h-heading)%360+540)%360-180)>2){heading=h;$('rotmsg').textContent='';draw()}
+}
+$('rot').onchange=async()=>{
+  store.set('rot',$('rot').checked); heading=null; $('rotmsg').textContent='';
+  const ev='ondeviceorientationabsolute' in window?'deviceorientationabsolute':'deviceorientation';
+  removeEventListener(ev,onTurn);
+  if($('rot').checked){
+    try{if(window.DeviceOrientationEvent?.requestPermission)await DeviceOrientationEvent.requestPermission()}catch{}
+    addEventListener(ev,onTurn);
+    setTimeout(()=>{if($('rot').checked&&heading===null)$('rotmsg').textContent=t('nocompass')},3000);
+  }
+  draw();
+};
+async function awake(){try{if(!document.hidden)await navigator.wakeLock?.request('screen')}catch{}}
+document.addEventListener('visibilitychange',awake); document.addEventListener('click',awake,{once:true}); awake();
 let busy=false;
 async function tick(){
   if(busy)return;
   if(!sats.length){start();return}
   busy=true;
   try{
-    const name=$('name').value.trim().toUpperCase(), lat=parseFloat($('lat').value.replace(',','.')), lon=parseFloat($('lon').value.replace(',','.'));
-    let best,el=null;
-    if(name){best=sats.find(s=>s.o.OBJECT_NAME===name);if(!best){$('out').textContent=t('notfound');sky();return}}
+    const name=$('name').value.trim().toUpperCase(), obs=observer();
+    let best,p=null;
+    const stop=k=>{$('out').textContent=t(k);$('next').textContent='';sky(null)};
+    if(name){best=sats.find(s=>s.o.OBJECT_NAME===name);if(!best){stop('notfound');return}}
     else{
-      if(isNaN(lat)||isNaN(lon)){$('out').textContent=t('enter');sky();return}
-      const obs={latitude:satellite.degreesToRadians(lat),longitude:satellite.degreesToRadians(lon),height:0},now=new Date();
-      el=25; for(const s of sats){const e=elevation(s,obs,now);if(e>el){el=e;best=s}}
-      if(!best){$('out').textContent=t('none');sky();return}
+      if(!obs){$('cfg').open=true;stop('enter');return}
+      p=choose(obs);best=p.cur;
+      if(!best){stop('none');$('next').textContent=nextText(p);return}
     }
-    const rec=await launchDate(best.o), d=rec.LAUNCH_DATE, info=await launchInfo(best.o.OBJECT_ID.slice(0,8),d);
-    const days=Math.floor((Date.now()-new Date(d))/864e5);
-    $('out').textContent=best.o.OBJECT_NAME+(el===null?'':' ('+t('est')+', '+el.toFixed(1)+'° '+t('elev')+')')+
+    const rec=launchDate(best.o), d=rec.LAUNCH_DATE, info=await launchInfo(best.o.OBJECT_ID.slice(0,8),d);
+    const days=Math.floor((Date.now()-new Date(d))/864e5), now=obs&&look(best,obs,new Date());
+    $('out').textContent=best.o.OBJECT_NAME+(p&&now?' ('+t('est')+', '+now.el.toFixed(1)+'° '+t('elev')+')':'')+
       '\n'+t('alt')+': '+altitude(best)+'\n'+t('ver')+': '+version(info,d)+'\n'+t('launched')+': '+new Date(d).toLocaleDateString(LANG,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})+
       '\n'+days+' '+t('days')+'\n'+t('launch')+': '+best.o.OBJECT_ID.slice(0,8)+
       '\n'+t('site')+': '+(info?info.pad:SITES[rec.LAUNCH_SITE]||rec.LAUNCH_SITE||t('unknown'));
-    sky(best,lat,lon);
+    $('next').textContent=p?nextText(p):'';
+    sky(best);
   }catch(e){pause=Date.now()+60e3;$('out').textContent=t('error')+e.message}
   finally{busy=false}
+}
+function nextText(p){
+  const sec=Math.max(0,Math.ceil((slotStart(p.n+1)-Date.now())/1000));
+  return t('next')+': '+(!p.nxt?'–':p.nxt===p.cur?p.nxt.o.OBJECT_NAME+' ('+t('stays')+')':p.nxt.o.OBJECT_NAME)+' · '+sec+' s';
 }
 $('gps').onclick=()=>{
   const say=t=>$('loc').textContent=t;
@@ -143,6 +215,8 @@ async function start(){
   }catch(e){loading=false;$('out').textContent=t('loadfail')+e.message}
 }
 $('go').onclick=tick; let pause=0, loadedAt=Date.now();
+$('cfg').open=!store.get('lat');
+if(store.get('rot')){$('rot').checked=true;$('rot').onchange()}
 for(const k of ['lat','lon','dish']){$(k).value=store.get(k)||$(k).value;$(k).addEventListener('change',()=>store.set(k,$(k).value))}
 setInterval(()=>{
   if(!sats.length||Date.now()<pause)return;
