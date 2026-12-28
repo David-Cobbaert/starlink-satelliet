@@ -1,6 +1,6 @@
 {
  "name": "Starlink Satellites",
- "short_name": "Starlink Satellites",
+ "short_name": "Starlink Sat",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
